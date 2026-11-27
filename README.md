@@ -17,3 +17,7 @@ npm install
 npm run dev
 npm run build   # hasil di folder dist/, siap di-deploy ke Vercel/Netlify
 ```
+
+## Deploy ke Vercel
+1. Push folder ini ke repo GitHub.
+2. vercel.com → Add New → Project → pilih repo → Deploy (Vite terdeteksi otomatis).

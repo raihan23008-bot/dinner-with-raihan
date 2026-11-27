@@ -26,9 +26,9 @@ const CONFIG = {
   guest: "Lovy",
   confessDate: "2025-02-22",
   jadianDate: "2025-10-06",
-  dinnerDate: "2026-12-12",
+  dinnerDate: "2026-11-28",
   dinnerTime: "19.00",
-  dinnerDateTimeISO: "2026-12-12T19:00:00+07:00",
+  dinnerDateTimeISO: "2026-11-28T19:00:00+07:00",
   venue: "Sudut Rasa - Sudut Pandang",
   city: "Bandung",
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=Sudut+Rasa+Sudut+Pandang+Bandung",
@@ -84,7 +84,7 @@ const STORY = [
   },
   {
     chapter: "Chapter 07",
-    date: "12.12.2026",
+    date: shortDate(CONFIG.dinnerDate),
     title: "And Now, One Dinner",
     text: "From the event division all the way to here, it's been quite a story. So I want to celebrate it properly: dressed up, good food, easy conversation, and all our memories, together with you.",
     equation: "tonight = dinner(you, me)",
@@ -110,12 +110,20 @@ const GALLERY = [
 ];
 
 const RSVP_YES = [
-  { label: "Yes 🖤", note: "See you at 7 PM", message: `Hi Raihan! YES, I'll be there for dinner on ${formatDateID(CONFIG.dinnerDate, true)} at 7 PM, ${CONFIG.venue} 🖤🤍` },
-  { label: "Absolutely yes 🤍", note: "Even better", message: `Hi Raihan, absolutely yes! See you on ${formatDateID(CONFIG.dinnerDate)} at 7 PM 🤍` },
+  {
+    label: "Accept policy ✓",
+    note: "See you at 7 PM",
+    message: `Hi Raihan! I accept the Dinner Assurance Policy 📜 See you on ${formatDateID(CONFIG.dinnerDate, true)} at 7 PM at ${CONFIG.venue} 🖤🤍`,
+  },
+  {
+    label: "Accept + dessert rider 🍰",
+    note: "Extra coverage",
+    message: "Hi Raihan, I accept the policy WITH the dessert rider 🍰 See you at 7 PM!",
+  },
 ];
 
-const NO_LABELS = ["No", "Are you sure?", "Think again 🤨", "Wrong button, try again", "Nope, not allowed", "Okay fine, yes 🙄"];
-const NO_FINAL_MESSAGE = "Okay okay, I tried to press no but the button wouldn't let me 😤 Yes, I'll come!";
+const NO_LABELS = ["Decline", "Are you sure?", "Recalculate 🤨", "Claim denied", "Error: P(No) ≈ 0", "Fine, I accept 🙄"];
+const NO_FINAL_MESSAGE = "Okay okay, I tried to decline but the probability wouldn't let me 😤 Policy accepted, I'll come!";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 28 },
@@ -562,6 +570,8 @@ function RetrySection() {
     { t: ">>> attempt += 1", c: "text-white/60" },
     { t: ">>> raihan.nembak(lovy)  # 06.10.2025", c: "text-white" },
     { t: "Response: accepted ✓", c: "text-[#fb7185]" },
+    { t: ">>> X  # trials until first success, X ~ Geometric(p)", c: "text-white/35" },
+    { t: "2", c: "text-white" },
   ];
   return (
     <section id="retry" className="grain relative overflow-hidden bg-[#0a0a0a] px-5 py-24 sm:px-10 sm:py-32">
@@ -629,11 +639,11 @@ function GalleryCard({ item, i }) {
     <motion.figure
       variants={fadeUp}
       onClick={() => setColor((c) => !c)}
-      onMouseEnter={() => setColor(true)}
-      onMouseLeave={() => setColor(false)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setColor(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setColor(false)}
       className={cn("cursor-pointer rounded-[1.6rem] bg-white p-2.5 pb-0 shadow-xl shadow-black/10", i % 2 ? "md:translate-y-12 md:rotate-1" : "md:-rotate-1")}
     >
-      <div className="overflow-hidden rounded-[1.2rem]">
+      <div className="safari-clip overflow-hidden rounded-[1.2rem]">
         <img
           src={item.src}
           alt={item.caption}
@@ -799,37 +809,135 @@ function Letter() {
   );
 }
 
+function DecayChart({ n, done }) {
+  const W = 300;
+  const H = 120;
+  const N = 6;
+  const px = (i) => 24 + (i / (N - 1)) * (W - 40);
+  const py = (v) => H - 20 - v * (H - 36) * 2;
+  const pts = Array.from({ length: N }, (_, i) => [px(i), py(0.5 ** (i + 1))]);
+  const cur = Math.min(n, N - 1);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-5 w-full" role="img" aria-label="P(No) decay chart">
+      <line x1="24" y1={H - 20} x2={W - 10} y2={H - 20} stroke="rgba(255,255,255,0.25)" />
+      <line x1="24" y1="8" x2="24" y2={H - 20} stroke="rgba(255,255,255,0.25)" />
+      <text x="28" y="14" fill="rgba(255,255,255,0.45)" fontSize="9" fontFamily="monospace">P(No)</text>
+      <text x={W - 14} y={H - 6} textAnchor="end" fill="rgba(255,255,255,0.45)" fontSize="9" fontFamily="monospace">n</text>
+      <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeDasharray="3 3" />
+      {pts.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={i === cur ? 5 : 2.5} fill={i === cur ? (done ? "#ffffff" : "#e11d48") : "rgba(255,255,255,0.5)"} />
+      ))}
+    </svg>
+  );
+}
+
 function Rsvp() {
   const [tries, setTries] = useState(0);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const surrendered = tries >= NO_LABELS.length - 1;
+  const pNo = surrendered ? 0 : 0.5 ** (tries + 1);
+  const pYes = 1 - pNo;
+  const policyNo = `DNR-${CONFIG.confessDate.slice(8, 10)}${CONFIG.confessDate.slice(5, 7)}-${CONFIG.jadianDate.slice(8, 10)}${CONFIG.jadianDate.slice(5, 7)}-${CONFIG.dinnerDate.slice(8, 10)}${CONFIG.dinnerDate.slice(5, 7)}`;
 
-  const dodge = (e) => {
+  const dodge = () => {
     if (surrendered) return;
-    if (e) e.preventDefault();
-    const range = Math.min(window.innerWidth, 700) / 3;
     const next = tries + 1;
     setTries(next);
-    if (next >= NO_LABELS.length - 1) setPos({ x: 0, y: 0 });
-    else setPos({ x: (Math.random() - 0.5) * 2 * range, y: (Math.random() - 0.5) * 140 });
+    if (next >= NO_LABELS.length - 1) {
+      setPos({ x: 0, y: 0 });
+    } else {
+      const range = window.innerWidth < 640 ? 45 : Math.min(window.innerWidth, 700) / 3;
+      setPos({ x: (Math.random() - 0.5) * 2 * range, y: (Math.random() - 0.5) * 120 });
+    }
   };
+
+  const policy = [
+    ["Policyholder", CONFIG.guest],
+    ["Issued by", CONFIG.host],
+    ["Benefit", `One dinner at ${CONFIG.venue}, ${CONFIG.city}`],
+    ["Effective", `${formatDateID(CONFIG.dinnerDate, true)}, 7:00 PM WIB`],
+    ["Premium", "Rp0 (fully paid by the issuer)"],
+    ["Dress code", "Formal, black & white"],
+    ["Exclusions", "None. Bad moods are covered too."],
+  ];
 
   return (
     <section id="rsvp" className="grain relative overflow-hidden bg-[#0a0a0a] px-5 pb-32 pt-24 sm:px-10 sm:pt-32">
-      <div className="relative mx-auto max-w-3xl text-center">
-        <motion.div variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.4 }}>
-          <Eyebrow>r.s.v.p</Eyebrow>
+      <div className="relative mx-auto max-w-5xl">
+        <motion.div variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.4 }} className="text-center">
+          <Eyebrow>r.s.v.p · underwriting decision</Eyebrow>
           <h2 className="font-serif text-4xl font-medium sm:text-6xl">
             So, would you dinner <span className="italic">with</span> me?
           </h2>
           <p className="mx-auto mt-5 max-w-xl font-light leading-8 text-white/65">
-            Pick one and it'll open right in WhatsApp. Just like last time: no pressure 🙌🏻
-            <br />
-            <span className="text-white/40">(well... maybe a little.)</span>
+            Before you answer, please review the policy and the risk model below. Your answer opens straight in WhatsApp.
           </p>
         </motion.div>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-3">
+        <div className="mt-12 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+          <motion.div
+            initial={{ opacity: 0, y: 30, rotate: -0.6 }}
+            whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.8 }}
+            className="relative rounded-[1.6rem] bg-[#f4f4f2] p-6 text-black shadow-2xl shadow-black sm:p-8"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-black pb-4">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-black/50">Certificate of coverage</p>
+                <p className="mt-1 font-serif text-3xl font-medium">Dinner Assurance Policy</p>
+              </div>
+              <p className="rounded-full border border-black px-3 py-1 font-mono text-[11px]">No. {policyNo}</p>
+            </div>
+            <dl className="mt-4 divide-y divide-black/10">
+              {policy.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-[7.5rem_1fr] gap-3 py-2.5 text-sm sm:grid-cols-[9rem_1fr]">
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.15em] text-black/45">{k}</dt>
+                  <dd className="font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-5 flex items-end justify-between gap-4">
+              <p className="max-w-[16rem] text-xs leading-5 text-black/50">Valid for one evening, renewable at the policyholder's request. Signed with good intentions.</p>
+              <p className="-rotate-6 rounded-lg border-2 border-[#e11d48] px-3 py-1 font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#e11d48]">
+                Pre-approved
+              </p>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.8, delay: 0.15 }}
+            className="rounded-[1.6rem] border border-white/15 bg-black p-6 font-mono sm:p-8"
+          >
+            <p className="text-[10px] uppercase tracking-[0.3em] text-white/45">Risk model · live</p>
+            {[
+              ["P(Yes)", pYes, "bg-white"],
+              ["P(No)", pNo, "bg-[#e11d48]"],
+            ].map(([label, v, color]) => (
+              <div key={label} className="mt-5">
+                <div className="flex justify-between text-sm">
+                  <span className="text-white/70">{label}</span>
+                  <span className="tabular-nums text-white">{v.toFixed(4)}</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+                  <motion.div className={cn("h-full rounded-full", color)} animate={{ width: `${v * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
+                </div>
+              </div>
+            ))}
+            <div className="mt-7 space-y-1.5 border-t border-white/10 pt-5 text-[13px] leading-6 text-white/70">
+              <p>P(No) = (½)ⁿ⁺¹, n = attempts to press "No"</p>
+              <p>lim n→∞ P(No) = 0</p>
+              <p>E[fun | Yes] = ∞</p>
+              <p className="text-white/40">n = {tries}{surrendered ? "  → converged ✓" : ""}</p>
+            </div>
+            <DecayChart n={tries} done={surrendered} />
+          </motion.div>
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-3">
           {RSVP_YES.map((r, i) => (
             <motion.a
               key={r.label}
@@ -841,7 +949,7 @@ function Rsvp() {
               target="_blank"
               rel="noreferrer"
               className={cn(
-                "rounded-2xl border px-5 py-6 transition hover:-translate-y-1",
+                "rounded-2xl border px-5 py-5 text-center transition hover:-translate-y-1",
                 i === 0 ? "border-white bg-white text-black" : "border-white/60 text-white hover:bg-white/10"
               )}
             >
@@ -856,16 +964,22 @@ function Rsvp() {
             href={surrendered ? waLink(NO_FINAL_MESSAGE) : "#rsvp"}
             target={surrendered ? "_blank" : undefined}
             rel="noreferrer"
-            onMouseEnter={() => dodge()}
-            onClick={(e) => dodge(e)}
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") dodge();
+            }}
+            onClick={(e) => {
+              if (surrendered) return;
+              e.preventDefault();
+              dodge();
+            }}
             className={cn(
-              "relative z-10 rounded-2xl border px-5 py-6",
+              "relative z-10 rounded-2xl border px-5 py-5 text-center",
               surrendered ? "border-white bg-white text-black" : "border-white/20 text-white"
             )}
           >
             <p className="font-serif text-2xl">{NO_LABELS[Math.min(tries, NO_LABELS.length - 1)]}</p>
             <p className={cn("mt-1 text-sm", surrendered ? "text-black/55" : "text-white/45")}>
-              {surrendered ? "Good choice 😌" : tries ? `attempt #${tries + 1}` : "if you can catch it"}
+              {surrendered ? "Wise decision 😌" : `P(No) = ${pNo.toFixed(4)}`}
             </p>
           </motion.a>
         </div>
